@@ -1,0 +1,102 @@
+@import 'tailwindcss';
+
+/**
+ * Sistema de color de GoCountMate.
+ *
+ * brand  -> azul oscuro, color principal (acciones, navegacion, titulares)
+ * surface-> azul muy claro, superficies secundarias sobre fondo blanco
+ * success-> verde, unicamente para resultados confirmados
+ * danger -> rojo, unicamente para errores
+ *
+ * Todos los pares texto/fondo usados en la interfaz cumplen contraste AA.
+ */
+@theme {
+  --color-brand-50: #f3f8fd;
+  --color-brand-100: #e3eefa;
+  --color-brand-200: #c6dcf3;
+  --color-brand-300: #94bfe8;
+  --color-brand-400: #5b9bd8;
+  --color-brand-500: #2f77bd;
+  --color-brand-600: #1b5b9c;
+  --color-brand-700: #16497e;
+  --color-brand-800: #133c68;
+  --color-brand-900: #0d2b4c;
+  --color-brand-950: #081c33;
+
+  --color-surface: #f3f8fd;
+  --color-surface-strong: #e3eefa;
+
+  --color-success-50: #e9f7f0;
+  --color-success-100: #cdeddf;
+  --color-success-500: #12855a;
+  --color-success-600: #0f7048;
+  --color-success-700: #0c5a3a;
+
+  --color-danger-50: #fef3f2;
+  --color-danger-100: #fee2e0;
+  --color-danger-500: #d13c2c;
+  --color-danger-600: #b42318;
+  --color-danger-700: #912018;
+
+  --color-warning-50: #fff8eb;
+  --color-warning-100: #fdefc8;
+  --color-warning-600: #b25e09;
+  --color-warning-700: #8f4c07;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif;
+
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-brand-100);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: var(--color-brand-950);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Foco visible y consistente en toda la aplicacion (navegacion por teclado). */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Respeta la preferencia del sistema de reducir movimiento. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility skeleton {
+  background-color: var(--color-brand-100);
+  animation: pulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
