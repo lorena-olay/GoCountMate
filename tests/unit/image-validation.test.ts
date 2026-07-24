@@ -4,6 +4,7 @@ import {
   buildImagePath,
   extensionForType,
   formatBytes,
+  isValidStorageImagePath,
   validateImageFile,
 } from '@/lib/image';
 
@@ -65,5 +66,39 @@ describe('buildImagePath', () => {
 
   it('cae en jpg ante un tipo desconocido', () => {
     expect(extensionForType('image/avif')).toBe('jpg');
+  });
+});
+
+describe('isValidStorageImagePath', () => {
+  const USER = 'a3b2c1d0-1111-2222-3333-444455556666';
+
+  it('acepta las rutas que genera buildImagePath', () => {
+    expect(isValidStorageImagePath(USER, buildImagePath(USER, 'image/jpeg', 'abc-123'))).toBe(true);
+    expect(isValidStorageImagePath(USER, `${USER}/foto.webp`)).toBe(true);
+  });
+
+  it('rechaza el path traversal aunque empiece por la carpeta correcta', () => {
+    // "user/../otro/foto.jpg" pasa un startsWith pero apunta a otra carpeta.
+    expect(isValidStorageImagePath(USER, `${USER}/../otro-usuario/foto.jpg`)).toBe(false);
+    expect(isValidStorageImagePath(USER, `${USER}/..%2Fotro/foto.jpg`)).toBe(false);
+  });
+
+  it('rechaza las rutas de otros usuarios', () => {
+    expect(isValidStorageImagePath(USER, 'otro-usuario/foto.jpg')).toBe(false);
+  });
+
+  it('rechaza subcarpetas y rutas sin fichero', () => {
+    expect(isValidStorageImagePath(USER, `${USER}/carpeta/foto.jpg`)).toBe(false);
+    expect(isValidStorageImagePath(USER, USER)).toBe(false);
+    expect(isValidStorageImagePath(USER, `${USER}/`)).toBe(false);
+  });
+
+  it('rechaza extensiones que no son de imagen', () => {
+    expect(isValidStorageImagePath(USER, `${USER}/script.sh`)).toBe(false);
+    expect(isValidStorageImagePath(USER, `${USER}/foto.jpg.exe`)).toBe(false);
+  });
+
+  it('rechaza cualquier ruta si no hay usuario', () => {
+    expect(isValidStorageImagePath('', 'foo/bar.jpg')).toBe(false);
   });
 });

@@ -13,16 +13,12 @@ import { listProducts } from '@/features/products/repository';
 import { requireUser } from '@/lib/auth';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { toErrorMessage } from '@/lib/forms';
+import { firstValue } from '@/lib/search-params';
 import type { InventoryCountWithProduct, Product } from '@/types';
 
 export const metadata: Metadata = {
   title: 'Inventarios',
 };
-
-function firstValue(value: string | string[] | undefined): string {
-  if (Array.isArray(value)) return value[0] ?? '';
-  return value ?? '';
-}
 
 export default async function InventoryPage({
   searchParams,

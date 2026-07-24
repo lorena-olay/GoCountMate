@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { getActionUser } from '@/lib/auth';
 import { toErrorMessage } from '@/lib/forms';
+import { errorForLog, logger } from '@/lib/logger';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { translateDbError } from '@/lib/supabase/errors';
 import { parseInput } from '@/lib/validation';
@@ -34,6 +35,7 @@ export async function updateProfileAction(values: unknown): Promise<ActionResult
     revalidatePath('/', 'layout');
     return { ok: true, data: undefined };
   } catch (cause) {
+    logger.error('db', 'No se pudo guardar el perfil', { detail: errorForLog(cause) });
     return { ok: false, error: toErrorMessage(cause) };
   }
 }

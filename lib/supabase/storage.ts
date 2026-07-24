@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { STORAGE_BUCKET } from '@/lib/constants';
+import { logger } from '@/lib/logger';
 import type { Database } from '@/types';
 
 type Client = SupabaseClient<Database>;
@@ -24,8 +25,13 @@ export async function getSignedImageUrl(
     .createSignedUrl(path, expiresIn);
 
   // Una imagen que no se puede firmar no debe tumbar la pagina: la interfaz
-  // muestra un marcador en su lugar.
-  if (error || !data) return null;
+  // muestra un marcador en su lugar, pero el fallo queda registrado.
+  if (error || !data) {
+    logger.warn('db', 'No se pudo firmar una imagen del historial', {
+      detail: error?.message ?? 'respuesta vacia',
+    });
+    return null;
+  }
   return data.signedUrl;
 }
 

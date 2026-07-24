@@ -12,6 +12,7 @@ import { parseInput } from '@/lib/validation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getSiteUrl } from '@/lib/supabase/env';
 import type { ActionResult } from '@/types';
+import { logger } from '@/lib/logger';
 import { translateAuthError } from './errors';
 
 /**
@@ -30,6 +31,8 @@ export async function signInAction(values: unknown): Promise<ActionResult<{ redi
   });
 
   if (error) {
+    // Solo el codigo del fallo: nunca el correo ni la contrasena.
+    logger.warn('auth', 'Inicio de sesion fallido', { code: error.code ?? error.status ?? null });
     return { ok: false, error: translateAuthError(error.message) };
   }
 
@@ -57,6 +60,7 @@ export async function signUpAction(
   });
 
   if (error) {
+    logger.warn('auth', 'Registro fallido', { code: error.code ?? error.status ?? null });
     return { ok: false, error: translateAuthError(error.message) };
   }
 
