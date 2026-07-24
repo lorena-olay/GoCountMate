@@ -185,6 +185,10 @@ Cubren:
 | --- | --- |
 | Cálculo de diferencia estimado/confirmado, umbral de confianza, entrada manual | `tests/unit/counting.test.ts` |
 | Validación de productos (Zod) | `tests/unit/product-validation.test.ts` |
+| Validación de inventarios: negativos, decimales, confianza fuera de rango | `tests/unit/count-validation.test.ts` |
+| Contrato del proveedor de detección (respuestas inválidas o incompletas) | `tests/unit/detection-schema.test.ts` |
+| Timeouts (`withTimeout`) | `tests/unit/async.test.ts` |
+| Diálogo de confirmación antes de borrar | `tests/unit/confirm-dialog.test.tsx` |
 | Servicio mock de detección y adaptador YOLO | `tests/unit/mock-detection-service.test.ts` |
 | Creación y edición de productos, errores de SKU duplicado y de borrado | `tests/unit/products-repository.test.ts` |
 | Guardado de un conteo, filtros del historial, indicadores del panel | `tests/unit/inventory-repository.test.ts` |
@@ -216,6 +220,8 @@ Playwright levanta el servidor de desarrollo automáticamente. Los tests incluid
 - `/api/detect` responde `401` sin sesión.
 - Ninguna pantalla pública genera desplazamiento horizontal a 360 px de ancho.
 
+- Auditoría de **accesibilidad** con axe-core (WCAG 2.0 A/AA) sobre las pantallas públicas, en escritorio y a 360 px: cualquier violación `serious` o `critical` hace fallar la suite.
+
 Se ejecutan en dos perfiles: `mobile-chrome` (Pixel 7) y `desktop-chrome`.
 
 Si tu entorno no puede descargar navegadores, apunta a un Chromium ya instalado:
@@ -223,6 +229,40 @@ Si tu entorno no puede descargar navegadores, apunta a un Chromium ya instalado:
 ```bash
 PLAYWRIGHT_CHROMIUM_EXECUTABLE=/ruta/a/chromium npm run test:e2e
 ```
+
+#### Flujo completo autenticado
+
+`tests/e2e/full-flow.spec.ts` cubre el recorrido entero: login → crear producto → foto → análisis mock → corrección manual → confirmación → historial → exportación CSV → limpieza de datos → logout, más el caso negativo del SKU duplicado. Necesita un proyecto Supabase **de desarrollo** con las migraciones aplicadas:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=...        # proyecto real de desarrollo
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+E2E_EMAIL=demo@gocountmate.app      # por ejemplo, el usuario del seed
+E2E_PASSWORD=GoCountMate2026!
+npm run test:e2e -- tests/e2e/full-flow.spec.ts
+```
+
+Sin esas variables la suite **se omite** (no finge pasar). Crea sus datos con un prefijo único por ejecución y los elimina al terminar.
+
+### Verificación de Row Level Security
+
+`supabase/rls_verification.sql` demuestra de forma reproducible que un usuario no puede ver, insertar, modificar ni borrar datos de otro, que `user_id` no puede falsificarse y que el rol anónimo no ve nada. Ejecútalo en el SQL Editor de un proyecto de **desarrollo**: simula usuarios con `set local role` + `request.jwt.claims` (lo mismo que hace PostgREST), lanza excepción con el detalle si alguna política falla e imprime `OK` por cada comprobación. Todo dentro de una transacción que hace `rollback`: no deja datos.
+
+---
+
+## Quality Gate
+
+Antes de hacer merge, deben pasar **todos** estos comandos:
+
+```bash
+npm run lint
+npm run typecheck
+npm run test        # alias: npm run test:unit
+npm run test:e2e
+npm run build
+```
+
+El workflow de GitHub Actions (`.github/workflows/ci.yml`) ejecuta exactamente esta batería en cada push a `main` y en cada pull request: instalación limpia con caché de npm, lint, typecheck, tests unitarios y build en un job, y los E2E (con Chromium de Playwright) en otro. **No necesita secretos**: los E2E incluidos funcionan con placeholders. Si algún día se añade la suite `full-flow` al CI, habrá que configurar como secrets `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `E2E_EMAIL` y `E2E_PASSWORD` de un proyecto de desarrollo.
 
 ---
 
@@ -337,6 +377,8 @@ prototype/                  Prototipo original en Python (OpenCV + YOLOv8)
 - **El historial no está paginado.** Los filtros por fecha y producto acotan la consulta, pero no hay paginación.
 - **La búsqueda por texto del historial se filtra en memoria**, porque afecta a columnas de la tabla relacionada.
 - **Sin modo offline.** Hacer un conteo requiere conexión.
+- **`/api/detect` no tiene rate limiting propio.** Con el mock es irrelevante; antes de conectar un proveedor de pago conviene añadir un límite por usuario.
+- **El logging escribe JSON por consola** (lo que recogen Vercel y cualquier agregador). `lib/logger.ts` tiene un único punto de salida (`deliver`) pensado para enchufar Sentry u otra plataforma sin tocar el resto del código.
 
 ---
 
@@ -364,6 +406,13 @@ El plan es dejar el modelo **fuera** de la aplicación, en un servicio HTTP prop
    ```
 
 5. **Nada más.** `services/detection/index.ts` elige la implementación; el endpoint `/api/detect`, el asistente de conteo y la interfaz no cambian. Los tests del mock siguen sirviendo como contrato.
+
+La infraestructura defensiva ya está colocada, pensada para un proveedor real:
+
+- **Contrato verificado en las dos fronteras.** `detectionResultSchema` (`services/detection/schema.ts`) valida lo que devuelve el proveedor en `/api/detect` (502 si no lo cumple) y lo que llega al navegador en el asistente. Un proveedor que responda con conteos negativos, confianza fuera de 0–1 o respuestas incompletas falla de forma explícita, nunca silenciosa.
+- **Timeouts en toda la cadena.** El endpoint corta al proveedor a los 20 s (configurable con `DETECTION_TIMEOUT_MS`, responde 504) y el asistente aborta la petición a los 30 s; en ambos casos el usuario puede reintentar.
+- **Rutas de imagen selladas.** `/api/detect` solo acepta rutas con la forma exacta `<user_id>/<fichero>.<ext>` (`isValidStorageImagePath`): ni `..`, ni subcarpetas, ni carpetas de otros usuarios.
+- **Errores con rastro.** Los fallos del proveedor, los timeouts y los resultados inválidos quedan registrados vía `lib/logger.ts` sin datos sensibles.
 
 El campo `detections` del resultado ya viaja hasta el cliente, así que dibujar las cajas sobre la foto sería el siguiente paso natural una vez las coordenadas sean reales.
 

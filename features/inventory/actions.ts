@@ -6,6 +6,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { parseInput } from '@/lib/validation';
 import { inventoryCountSchema, inventoryFilterSchema } from '@/lib/validation/count';
 import { toErrorMessage } from '@/lib/forms';
+import { errorForLog, logger } from '@/lib/logger';
 import { buildCsvFilename } from '@/lib/csv';
 import type { ActionResult, InventoryCount } from '@/types';
 import { createCount, deleteCount, listCounts } from './repository';
@@ -27,6 +28,7 @@ export async function createCountAction(values: unknown): Promise<ActionResult<I
 
     return { ok: true, data: count };
   } catch (cause) {
+    logger.error('db', 'No se pudo guardar el conteo', { detail: errorForLog(cause) });
     return { ok: false, error: toErrorMessage(cause) };
   }
 }
@@ -44,6 +46,7 @@ export async function deleteCountAction(id: string): Promise<ActionResult> {
 
     return { ok: true, data: undefined };
   } catch (cause) {
+    logger.error('db', 'No se pudo eliminar el conteo', { detail: errorForLog(cause) });
     return { ok: false, error: toErrorMessage(cause) };
   }
 }
@@ -79,6 +82,9 @@ export async function exportCountsAction(
       },
     };
   } catch (cause) {
+    logger.error('export', 'No se pudo exportar el historial a CSV', {
+      detail: errorForLog(cause),
+    });
     return { ok: false, error: toErrorMessage(cause) };
   }
 }

@@ -12,7 +12,7 @@ import { clampCount } from '@/lib/counting';
 import { toErrorMessage } from '@/lib/forms';
 import { buildImagePath, validateImageFile } from '@/lib/image';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import type { DetectionResult } from '@/services/detection';
+import { parseDetectionResult, type DetectionResult } from '@/services/detection';
 import type { Product } from '@/types';
 import { ImageUploader } from './ImageUploader';
 import { StepIndicator } from './StepIndicator';
@@ -118,6 +118,9 @@ export function CountWizard({ userId, products }: CountWizardProps) {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ imageUrl: path, productId: product?.id }),
+        // Si el servidor no responde en este margen, se aborta y se ofrece
+        // reintentar, en lugar de dejar el paso de analisis colgado.
+        signal: AbortSignal.timeout(30_000),
       });
 
       const payload: unknown = await response.json();
@@ -130,13 +133,21 @@ export function CountWizard({ userId, products }: CountWizardProps) {
         throw new Error(message);
       }
 
-      const result = payload as DetectionResult;
+      // Nada de casts: si la respuesta no cumple el contrato, error explicito.
+      const result = parseDetectionResult(payload);
+      if (!result) {
+        throw new Error('El analisis devolvio un resultado invalido. Vuelve a intentarlo.');
+      }
 
       setDetection(result);
       setConfirmedCount(clampCount(result.estimatedCount));
       setStep(3);
     } catch (cause) {
-      setError(toErrorMessage(cause));
+      if (cause instanceof DOMException && cause.name === 'TimeoutError') {
+        setError('El analisis ha tardado demasiado. Comprueba tu conexion y vuelve a intentarlo.');
+      } else {
+        setError(toErrorMessage(cause));
+      }
       // Volvemos al paso de la foto para poder reintentar o repetirla.
       setStep(1);
     }

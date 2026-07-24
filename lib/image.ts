@@ -71,3 +71,24 @@ export function extensionForType(type: string): string {
 export function buildImagePath(userId: string, type: string, id: string): string {
   return `${userId}/${id}.${extensionForType(type)}`;
 }
+
+/** Un unico segmento de nombre de fichero: nada de "/", ".." ni espacios. */
+const FILE_SEGMENT = /^[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|heic|heif)$/;
+
+/**
+ * Comprueba que una ruta de imagen pertenece exactamente a la carpeta del
+ * usuario y tiene la forma que genera buildImagePath.
+ *
+ * No basta con startsWith: "user-A/../user-B/foto.jpg" empieza por "user-A/"
+ * pero apunta a la carpeta de otro usuario. Este validador exige exactamente
+ * dos segmentos y un nombre de fichero sin caracteres de ruta.
+ */
+export function isValidStorageImagePath(userId: string, path: string): boolean {
+  if (!userId) return false;
+
+  const segments = path.split('/');
+  if (segments.length !== 2) return false;
+
+  const [folder, filename] = segments;
+  return folder === userId && FILE_SEGMENT.test(filename);
+}

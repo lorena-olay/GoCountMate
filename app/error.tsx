@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { AlertOctagon } from 'lucide-react';
+import { errorForLog, logger } from '@/lib/logger';
 
 /**
  * Ultima red de seguridad de la aplicacion.
@@ -15,7 +16,10 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    logger.error('app', 'Error no controlado en la interfaz', {
+      detail: errorForLog(error),
+      digest: error.digest ?? null,
+    });
   }, [error]);
 
   return (

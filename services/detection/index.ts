@@ -3,6 +3,7 @@ import type { DetectionService } from './types';
 import { YoloDetectionService } from './yolo-detection-service';
 
 export * from './types';
+export { detectionResultSchema, parseDetectionResult } from './schema';
 export { MockDetectionService } from './mock-detection-service';
 export { YoloDetectionService } from './yolo-detection-service';
 
